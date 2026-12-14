@@ -6,15 +6,18 @@ es la app con la que manejan su plata de verdad.**
 
 ## Cómo está armado
 
-- `src/MoneyBack.Web` — Blazor WebAssembly, desplegado en Firebase Hosting
-  (`moneyback-app.web.app`).
-- `src/MoneyBack.Api` — ASP.NET Core Minimal API en Fly.io
-  (`moneyback-api.fly.dev`), EF Core sobre Postgres en Neon.
+- `src/MoneyBack.Web` — Blazor WebAssembly, servido por nginx (`moneyback-web`).
+- `src/MoneyBack.Api` — ASP.NET Core Minimal API (`moneyback-api`), EF Core sobre Postgres 17 (`moneyback-db`).
 - `src/MoneyBack.Api.Tests` — xUnit + `WebApplicationFactory` + EF InMemory.
 
-Desplegar: `fly deploy --now` desde `src/MoneyBack.Api`; para el frontend
-`dotnet publish -c Release` y `npx firebase-tools deploy --only hosting`
-desde `src/MoneyBack.Web`.
+Todo corre en Docker en el servidor de Jesús (`~/stacks/moneyback`) y sale a internet por Tailscale Funnel:
+https://homelab.tail7257ae.ts.net. El esquema de la base es `~/stacks/moneyback/esquema.sql` (la app no migra sola).
+
+**Desplegar = hacer push a `main` en Gitea.** `~/bin/desplegar-moneyback.sh` (cron cada 5 min) ve el commit nuevo,
+corre las pruebas de los dos proyectos, reconstruye api y web desde `~/stacks/moneyback/codigo`, espera a que
+`/health` responda y, si no, vuelve sola a la imagen anterior. Avisa por Telegram. Historial en
+`~/.local/state/despliegue-moneyback.log`. Las pruebas de la API necesitan `Jwt:ClaveSecreta` en user-secrets
+(el script monta una clave de mentira) y `TZ=America/Bogota`.
 
 ## Reglas que no se rompen
 
@@ -22,8 +25,9 @@ desde `src/MoneyBack.Web`.
 autorice explícitamente.** Las migraciones se generan, se muestran y se
 esperan.
 
-**Avisar antes de desplegar.** La app está en uso; un despliegue a media tarde
-la reinicia mientras alguien la está usando.
+**Avisar antes de desplegar.** La app está en uso y un push a `main` la
+reinicia en menos de 5 minutos (unos segundos sin servicio): no empujar a
+`main` sin que Jesús lo sepa. Para trabajo a medias, usar otra rama.
 
 **`dotnet build` en la raíz NO compila los `.razor`.** Dice "correcta" y deja
 pasar errores del frontend. Hay que compilar el proyecto Web explícito:
@@ -102,12 +106,6 @@ después. Hacerlo en un `Thread` propio (ver `CulturaTests`).
 
 ## Dónde vive cada cosa
 
-API en Fly `iad` (Virginia), base en Neon `us-east-2` (Ohio): entre ellos hay
-~15 ms, por eso `/health` y un login tardan casi lo mismo. **Fly no tiene
-región en Colombia ni en Chile**; lo más cerca que ofrece es `iad`, `dfw` y
-`gru`, y ninguna queda más cerca de Bogotá que la actual. Mover de región no
-es una mejora disponible.
-
-Desde Bogotá, la primera petición cuesta ~0,30 s (0,09 s de TCP + 0,11 s de
-TLS) y las siguientes, reusando la conexión, ~0,12 s. Al medir con `curl`
-suelto se mide siempre el caso caro; el navegador no.
+En el servidor de la casa (Chía): la API responde /health en ~1 ms y la app abre en ~0,6 s. Antes vivía en Fly.io
+(Virginia) con la base en Neon (Ohio) y cada petición costaba 0,12–0,30 s desde Bogotá. Los datos de esa época se
+dieron por perdidos.

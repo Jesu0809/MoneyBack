@@ -98,6 +98,7 @@ public class EnlaceDeInvitacionTests : PruebaDePantalla
         pantalla.FindAll("input.input")[0].Change("Alguien");
         pantalla.FindAll("input.input")[1].Change("alguien@ejemplo.com");
         pantalla.FindAll("input.input")[2].Change("ClaveLargaDeVerdad");
+        pantalla.Find(".acepto input").Change(true);
         pantalla.Find("form").Submit();
 
         var llamada = Servidor.Llamadas.Last(l => l is { Metodo: "POST", Ruta: "api/auth/register" });
@@ -173,5 +174,35 @@ public class EnlaceDeInvitacionTests : PruebaDePantalla
         }
         Assert.NotNull(dir);
         return Path.Combine(dir!.FullName, "src", "MoneyBack.Web");
+    }
+
+    /// <summary>
+    /// La Ley 1581 pide la autorización ANTES de recoger los datos: sin la
+    /// casilla marcada no puede salir nada hacia la API.
+    /// </summary>
+    [Fact]
+    public void SinAutorizarLosDatos_NoSeCreaLaCuenta()
+    {
+        var pantalla = RenderComponent<Register>();
+
+        pantalla.FindAll("input.input")[0].Change("Alguien");
+        pantalla.FindAll("input.input")[1].Change("alguien@ejemplo.com");
+        pantalla.FindAll("input.input")[2].Change("ClaveLargaDeVerdad");
+        Assert.True(pantalla.Find("button[type=submit]").HasAttribute("disabled"));
+        pantalla.Find("form").Submit();
+
+        Assert.DoesNotContain(Servidor.Llamadas, l => l.Ruta == "api/auth/register");
+        Assert.Contains("autorizar el tratamiento", pantalla.Markup);
+    }
+
+    /// <summary>La política se lee sin cuenta: hay que poder leerla antes de registrarse.</summary>
+    [Fact]
+    public void LaPoliticaDeDatosSeVeSinSesion()
+    {
+        var pantalla = RenderComponent<Privacidad>();
+
+        Assert.Contains("Política de tratamiento de datos personales", pantalla.Markup);
+        Assert.Contains("Superintendencia de Industria y Comercio", pantalla.Markup);
+        Assert.Contains("href=\"/privacidad\"", RenderComponent<Register>().Markup);
     }
 }

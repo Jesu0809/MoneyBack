@@ -55,9 +55,15 @@
                         </div>
                     }
 
+                    @* La Ley 1581 pide la autorización antes de recoger los datos, no después. *@
+                    <label class="acepto">
+                        <input type="checkbox" @bind="_acepto" />
+                        <span>Autorizo el tratamiento de mis datos según la <a href="/privacidad" target="_blank">política de datos</a>.</span>
+                    </label>
+
                     <AlertBox Mensaje="@_error" />
 
-                    <button class="btn btn-primary btn-block" type="submit" disabled="@_cargando">
+                    <button class="btn btn-primary btn-block" type="submit" disabled="@(_cargando || !_acepto)">
                         @if (_cargando) { <span class="spinner"></span> }
                         <span>Crear cuenta</span>
                     </button>
@@ -92,11 +98,17 @@
 
     private readonly FormModel _form = new();
     private bool _cargando;
+    private bool _acepto;
     private string? _error;
 
     private async Task Registrar()
     {
         _error = null;
+        if (!_acepto)
+        {
+            _error = "Para crear la cuenta debes autorizar el tratamiento de tus datos.";
+            return;
+        }
         _cargando = true;
 
         var resultado = await AuthService.RegistrarAsync(new RegistrarUsuarioRequest(
