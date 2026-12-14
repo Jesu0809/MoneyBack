@@ -92,6 +92,10 @@ self.addEventListener("fetch", (event) => {
     // tampoco se toca, o los saldos saldrían de la caché y no de la base.
     if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/health")) return;
 
+    // El portafolio de Jesús vive en el mismo dominio pero no es parte de la
+    // app: si se cacheara, sus fotos quedarían viejas después de actualizarlo.
+    if (url.pathname.startsWith("/portafolio")) return;
+
     if (request.mode === "navigate") {
         event.respondWith(redPrimero(request));
         return;
