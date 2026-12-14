@@ -49,6 +49,8 @@ builder.Services.Configure<SubsidiosOptions>(builder.Configuration.GetSection(Su
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.SectionName));
+builder.Services.Configure<CorreoOptions>(builder.Configuration.GetSection(CorreoOptions.SectionName));
+builder.Services.AddSingleton<IEnviadorCorreo, SmtpEnviadorCorreo>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<PushNotificationSender>();
 builder.Services.AddHostedService<RevisionSuscripcionesService>();
@@ -185,6 +187,7 @@ app.MapMovimientosDiaADiaEndpoints();
 app.MapComerciosAprendidosEndpoints();
 app.MapInvitacionesAppEndpoints();
 app.MapRecuperacionEndpoints();
+app.MapRecuperacionPorCorreoEndpoints();
 app.MapPresupuestosEndpoints();
 app.MapSuscripcionesEndpoints();
 app.MapDeudasEndpoints();

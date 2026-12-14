@@ -138,6 +138,36 @@ public class AuthService(IHttpClientFactory httpClientFactory, TokenStore tokenS
         return await ApiResult<RecuperacionExitosaResponse>.FromResponseAsync(response, r => r.Content.ReadFromJsonAsync<RecuperacionExitosaResponse>()!);
     }
 
+    /// <summary>
+    /// Si falla la red o el servidor no tiene correo configurado, se
+    /// responde que no: la pantalla cae a las claves de recuperación, que
+    /// siempre funcionan.
+    /// </summary>
+    public async Task<bool> RecuperacionPorCorreoDisponibleAsync()
+    {
+        try
+        {
+            var estado = await Anon.GetFromJsonAsync<EstadoRecuperacionCorreoResponse>("api/auth/recuperar-por-correo/disponible");
+            return estado?.Disponible ?? false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<ApiResult<bool>> EnviarCodigoCorreoAsync(string email)
+    {
+        var response = await Anon.PostAsJsonAsync("api/auth/recuperar-por-correo/enviar", new EnviarCodigoCorreoRequest(email));
+        return await ApiResult<bool>.FromResponseAsync(response, _ => Task.FromResult(true));
+    }
+
+    public async Task<ApiResult<bool>> RecuperarPorCorreoAsync(RecuperarPorCorreoRequest request)
+    {
+        var response = await Anon.PostAsJsonAsync("api/auth/recuperar-por-correo/confirmar", request);
+        return await ApiResult<bool>.FromResponseAsync(response, _ => Task.FromResult(true));
+    }
+
     public async Task LogoutAsync()
     {
         var refreshToken = await tokenStore.ObtenerRefreshTokenAsync();

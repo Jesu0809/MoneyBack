@@ -9,7 +9,14 @@
         <div style="text-align:center">
             <h2>Recuperar tu cuenta</h2>
             <p class="muted">
-                Usa una de las claves de recuperación que guardaste. Cada una sirve una sola vez.
+                @if (_modoCorreo)
+                {
+                    <text>Te mandamos un código de 6 dígitos a tu correo.</text>
+                }
+                else
+                {
+                    <text>Usa una de las claves de recuperación que guardaste. Cada una sirve una sola vez.</text>
+                }
             </p>
         </div>
 
@@ -18,7 +25,11 @@
             <div class="card">
                 <div class="stack">
                     <AlertBox Tipo="accent" Mensaje="Listo, ya puedes entrar con tu contraseña nueva." />
-                    @if (_quedan == 0)
+                    @if (_modoCorreo)
+                    {
+                        @* Con correo no hay claves que contar. *@
+                    }
+                    else if (_quedan == 0)
                     {
                         @* Quedarse sin claves significa que el próximo olvido
                            no tiene salida. Decirlo acá, que es cuando la
@@ -35,6 +46,65 @@
         }
         else
         {
+            @if (_correoDisponible)
+            {
+                <div class="segmented">
+                    <button type="button" class="segmented-btn @(_modoCorreo ? "active" : "")" @onclick="() => CambiarModo(true)">Por correo</button>
+                    <button type="button" class="segmented-btn @(!_modoCorreo ? "active" : "")" @onclick="() => CambiarModo(false)">Con clave guardada</button>
+                </div>
+            }
+
+            @if (_modoCorreo)
+            {
+                <div class="card">
+                    <div class="stack">
+                        <div class="field">
+                            <label>Correo</label>
+                            <input class="input" type="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false"
+                                   @bind="_form.Email" placeholder="tucorreo@ejemplo.com" disabled="@_codigoEnviado" />
+                        </div>
+
+                        @if (!_codigoEnviado)
+                        {
+                            <AlertBox Mensaje="@_error" />
+                            <button class="btn btn-primary btn-block" @onclick="EnviarCodigo" disabled="@_cargando">
+                                @if (_cargando) { <span class="spinner"></span> }
+                                <span>Enviarme el código</span>
+                            </button>
+                        }
+                        else
+                        {
+                            @* No se confirma si la cuenta existe: así nadie usa esta
+                               pantalla para averiguar qué correos están registrados. *@
+                            <p class="muted" style="font-size:13px; margin:0">
+                                Si ese correo tiene cuenta, el código ya va en camino. Revisa también la carpeta de spam. Vence en pocos minutos.
+                            </p>
+                            <div class="field">
+                                <label>Código</label>
+                                <input class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="7"
+                                       @bind="_form.Codigo" placeholder="123456" />
+                            </div>
+                            <div class="field">
+                                <label>Contraseña nueva</label>
+                                <input class="input" type="password" autocomplete="new-password" @bind="_form.NuevaPassword"
+                                       placeholder="Mínimo 10 caracteres" />
+                            </div>
+
+                            <AlertBox Mensaje="@_error" />
+
+                            <button class="btn btn-primary btn-block" @onclick="CambiarConCorreo" disabled="@_cargando">
+                                @if (_cargando) { <span class="spinner"></span> }
+                                <span>Cambiar contraseña</span>
+                            </button>
+                            <button class="btn btn-ghost btn-block" @onclick="() => _codigoEnviado = false" disabled="@_cargando">
+                                No me llegó: pedir otro
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
             <div class="card">
                 <EditForm Model="_form" OnValidSubmit="CambiarContrasena">
                     <div class="stack">
@@ -61,6 +131,7 @@
                     </div>
                 </EditForm>
             </div>
+            }
 
             <p class="muted" style="text-align:center; font-size:13px">
                 <a href="/login">Volver a entrar</a>
@@ -75,6 +146,53 @@
     private int _quedan;
     private string? _error;
     private readonly FormModel _form = new();
+    private bool _correoDisponible;
+    private bool _modoCorreo;
+    private bool _codigoEnviado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // El correo va primero cuando existe: es lo que todo el mundo sabe
+        // usar. Sin servidor de correo, la pantalla queda como antes.
+        _correoDisponible = await AuthService.RecuperacionPorCorreoDisponibleAsync();
+        _modoCorreo = _correoDisponible;
+    }
+
+    private void CambiarModo(bool correo)
+    {
+        _modoCorreo = correo;
+        _error = null;
+    }
+
+    private async Task EnviarCodigo()
+    {
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_form.Email))
+        {
+            _error = "Escribe tu correo.";
+            return;
+        }
+
+        _cargando = true;
+        var resultado = await AuthService.EnviarCodigoCorreoAsync(_form.Email.Trim());
+        if (resultado.Exito) _codigoEnviado = true;
+        else _error = resultado.TodosLosErrores();
+        _cargando = false;
+    }
+
+    private async Task CambiarConCorreo()
+    {
+        _error = null;
+        _cargando = true;
+
+        var resultado = await AuthService.RecuperarPorCorreoAsync(
+            new RecuperarPorCorreoRequest(_form.Email.Trim(), _form.Codigo.Trim(), _form.NuevaPassword));
+
+        if (resultado.Exito) _listo = true;
+        else _error = resultado.TodosLosErrores();
+
+        _cargando = false;
+    }
 
     private async Task CambiarContrasena()
     {

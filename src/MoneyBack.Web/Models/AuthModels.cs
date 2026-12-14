@@ -25,3 +25,7 @@ public record CodigosRecuperacionResponse(List<string> Codigos);
 public record CodigosRestantesResponse(int Quedan);
 public record RecuperarCuentaRequest(string Email, string Codigo, string NuevaPassword);
 public record RecuperacionExitosaResponse(int CodigosQueQuedan);
+
+public record EnviarCodigoCorreoRequest(string Email);
+public record RecuperarPorCorreoRequest(string Email, string Codigo, string NuevaPassword);
+public record EstadoRecuperacionCorreoResponse(bool Disponible);

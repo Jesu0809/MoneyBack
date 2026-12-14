@@ -67,3 +67,9 @@ public record QueSeBorrariaResponse(
     IReadOnlyList<string> GruposQueSeBorran,
     IReadOnlyList<string> GruposDeLosQueSale,
     string? Bloqueo);
+
+public record EnviarCodigoCorreoRequest(string Email);
+
+public record RecuperarPorCorreoRequest(string Email, string Codigo, string NuevaPassword);
+
+public record EstadoRecuperacionCorreoResponse(bool Disponible);
