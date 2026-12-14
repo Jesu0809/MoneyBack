@@ -88,6 +88,10 @@ self.addEventListener("fetch", (event) => {
     // que los saldos y movimientos siempre vengan del servidor.
     if (url.origin !== self.location.origin) return;
 
+    // En el servidor de la casa la API comparte dominio con la web (/api):
+    // tampoco se toca, o los saldos saldrían de la caché y no de la base.
+    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/health")) return;
+
     if (request.mode === "navigate") {
         event.respondWith(redPrimero(request));
         return;
