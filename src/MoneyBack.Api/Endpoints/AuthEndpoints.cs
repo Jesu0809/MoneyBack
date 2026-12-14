@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using MoneyBack.Api.Config;
 using MoneyBack.Api.Data;
 using MoneyBack.Api.Dtos;
 using MoneyBack.Api.Models;
@@ -33,24 +35,29 @@ public static class AuthEndpoints
             UserManager<Usuario> userManager,
             RoleManager<IdentityRole<int>> roleManager,
             ApplicationDbContext db,
-            TokenService tokenService) =>
+            TokenService tokenService,
+            IOptions<AuthOptions> authOptions) =>
         {
+            // Con el registro abierto cualquiera crea su cuenta sin código. Si
+            // trae un código o un enlace igual se valida, para que las
+            // invitaciones personales sigan marcándose como usadas.
+            var sinCodigo = authOptions.Value.RegistroAbierto && string.IsNullOrWhiteSpace(request.CodigoInvitacion);
             var errores = new Dictionary<string, string[]>();
             if (string.IsNullOrWhiteSpace(request.Nombre)) errores["nombre"] = ["El nombre es obligatorio."];
             if (string.IsNullOrWhiteSpace(request.Email)) errores["email"] = ["El correo es obligatorio."];
             if (string.IsNullOrWhiteSpace(request.Password)) errores["password"] = ["La contraseña es obligatoria."];
-            if (string.IsNullOrWhiteSpace(request.CodigoInvitacion)) errores["codigoInvitacion"] = ["El código de invitación es obligatorio."];
+            if (!sinCodigo && string.IsNullOrWhiteSpace(request.CodigoInvitacion)) errores["codigoInvitacion"] = ["El código de invitación es obligatorio."];
 
             if (errores.Count > 0)
             {
                 return Results.ValidationProblem(errores);
             }
 
-            var codigo = request.CodigoInvitacion.Trim();
+            var codigo = (request.CodigoInvitacion ?? "").Trim();
             var hash = TokenService.HashearToken(codigo);
             var ahora = DateTime.UtcNow;
 
-            var codigoValido = await db.CodigosInvitacion
+            var codigoValido = sinCodigo || await db.CodigosInvitacion
                 .Where(c => c.Activo)
                 .AnyAsync(c => c.CodigoHash == hash);
 
@@ -121,7 +128,10 @@ public static class AuthEndpoints
 
             var yaHaySuperAdmin = await roleManager.RoleExistsAsync(Roles.SuperAdmin) &&
                 (await userManager.GetUsersInRoleAsync(Roles.SuperAdmin)).Count > 0;
-            if (!yaHaySuperAdmin)
+            // Con la puerta abierta a internet, "el primero que llega es el
+            // administrador" se lo regalaría a un desconocido si se adelanta.
+            // En ese modo el administrador sale solo de Auth:PromoverASuperAdmin.
+            if (!yaHaySuperAdmin && !authOptions.Value.RegistroAbierto)
             {
                 if (!await roleManager.RoleExistsAsync(Roles.SuperAdmin))
                 {

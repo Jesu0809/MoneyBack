@@ -46,4 +46,7 @@ public class AuthOptions
     public string AdminInicialEmail { get; set; } = string.Empty;
 
     public string AdminInicialPassword { get; set; } = string.Empty;
+
+    // Cualquiera puede crear su cuenta sin código de invitación.
+    public bool RegistroAbierto { get; set; }
 }
