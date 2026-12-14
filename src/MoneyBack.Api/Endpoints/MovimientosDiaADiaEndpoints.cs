@@ -102,7 +102,9 @@ public static class MovimientosDiaADiaEndpoints
                 UsuarioId = usuarioId,
                 CategoriaId = categoria.Id,
                 Monto = request.Monto,
-                Fecha = request.Fecha ?? DateTime.UtcNow,
+                // Una fecha con desfase ("+00:00" en vez de "Z") llega como
+                // Local y Postgres la rechaza con un 500: se normaliza aquí.
+                Fecha = request.Fecha is { } fecha ? AComoUtc(fecha) : DateTime.UtcNow,
                 Nota = request.Nota,
                 TarjetaCreditoId = tarjeta?.Id
             };
@@ -178,7 +180,7 @@ public static class MovimientosDiaADiaEndpoints
             movimiento.Monto = request.Monto;
             movimiento.Nota = request.Nota;
             movimiento.TarjetaCreditoId = tarjeta?.Id;
-            if (request.Fecha is not null) movimiento.Fecha = request.Fecha.Value;
+            if (request.Fecha is not null) movimiento.Fecha = AComoUtc(request.Fecha.Value);
 
             // Corregir la categoría de un gasto con comercio es la persona
             // enseñando dónde va ese comercio. Se guarda para que el atajo no
